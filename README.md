@@ -45,6 +45,12 @@ Get the newest files from the
 | `PhonePrint.apk` | The app for Android |
 | `PhonePrint.ipa` | The app for iPhone. It is unsigned: sign and install it with Feather or similar |
 
+Or download and start the PC installer from PowerShell in one line:
+
+```powershell
+Invoke-WebRequest https://github.com/agentx17/phone-print/releases/latest/download/PhonePrintSetup.exe -OutFile "$env:TEMP\PhonePrintSetup.exe"; Start-Process "$env:TEMP\PhonePrintSetup.exe"
+```
+
 **Update the PC helper and the app together**, from the same release. A
 newer app with an older helper (or the other way round) may refuse some
 things.
