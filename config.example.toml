@@ -1,0 +1,19 @@
+# Copy to config.toml (which git ignores) and edit. Then set the sign-in:
+#   python -m phone_print --set-password
+
+studio_dir = 'C:\Program Files\Bambu Studio'
+data_dir = 'data'
+machine = "Bambu Lab A1 0.4 nozzle"
+printer_name = "My A1"          # as shown in Bambu Studio's send window
+
+# host = "127.0.0.1"
+# port = 8790
+# allow_send = false            # true lets the service start real prints
+# tested_version = "02.09.02.65"
+# max_files_mb = 5000           # uploads kept; new ones refused above this
+# min_free_mb = 2000            # uploads and slicing refused when the disk has less free
+# ams_max_age_min = 60          # read the AMS again after this before sending
+# keep_days = 7                 # uploads and slices older than this are removed (0: never)
+# remote = false                # also reachable from the internet, through the router
+# remote_port = 8790            # the port forwarded on the router
+# remote_host = ""              # your own host name instead of the public address

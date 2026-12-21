@@ -1,0 +1,188 @@
+"""Write packaging/THIRD_PARTY_NOTICES.txt for the built helper.
+
+Standard library only. Run it with the .venv's Python after the packages in
+requirements-build.txt are installed (packaging\\build.ps1 does this):
+
+    .venv\\Scripts\\python.exe packaging\\gen_notices.py
+
+It lists what PyInstaller puts into PhonePrintHelper: the helper's runtime
+packages (phone-print's dependencies, followed through their dependencies),
+PyInstaller's bootloader and runtime hooks, Python itself, Tcl/Tk and the
+Microsoft C runtime. Build-only tools that do not end up in the bundle (pip,
+setuptools, altgraph, pefile, pywin32-ctypes, packaging) are left out.
+"""
+
+from __future__ import annotations
+
+import importlib.metadata as md
+import platform
+import re
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+OUT = HERE / "THIRD_PARTY_NOTICES.txt"
+PINS = HERE / "requirements-build.txt"
+PROJECT = "phone-print"
+
+# Not imported by the helper, but parts of them are inside the built program.
+IN_EXE = {
+    "pyinstaller": "Its bootloader starts PhonePrintHelper.exe (the GPL's bootloader "
+                   "exception allows this).",
+    "pyinstaller-hooks-contrib": "Its run-time hooks are inside the built program.",
+}
+
+LICENSE_NAME = re.compile(r"^(licen[cs]e|copying|notice)", re.I)
+RULE = "=" * 78
+
+
+def norm(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def pins() -> dict[str, str]:
+    found = {}
+    for line in PINS.read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if "==" in line:
+            name, version = line.split("==", 1)
+            found[norm(name)] = version.strip()
+    return found
+
+
+def bundled() -> dict[str, md.Distribution]:
+    """phone-print's dependencies and theirs. Extras are not installed by the
+    project, so requirements behind an ``extra ==`` marker are skipped; other
+    markers are settled by what pip installed (a dependency for another Python
+    or platform is not installed)."""
+    seen: dict[str, md.Distribution] = {}
+    todo = [r for r in md.requires(PROJECT) or [] if "extra" not in r.partition(";")[2]]
+    while todo:
+        name = re.match(r"[A-Za-z0-9._-]+", todo.pop().strip()).group(0)
+        if norm(name) in seen:
+            continue
+        try:
+            dist = md.distribution(name)
+        except md.PackageNotFoundError:
+            continue
+        seen[norm(name)] = dist
+        todo += [r for r in dist.requires or [] if "extra" not in r.partition(";")[2]]
+    for name in IN_EXE:
+        seen[name] = md.distribution(name)
+    return seen
+
+
+def license_name(dist: md.Distribution) -> str:
+    meta = dist.metadata
+    expression = meta.get("License-Expression")
+    if expression:
+        return expression
+    text = (meta.get("License") or "").strip()
+    if text and "\n" not in text and len(text) < 80:
+        return text
+    classifiers = [c.split("::")[-1].strip() for c in meta.get_all("Classifier") or []
+                   if c.startswith("License ::")]
+    return "; ".join(classifiers) or "see the license text below"
+
+
+def license_files(dist: md.Distribution) -> list[tuple[str, str]]:
+    files = [f for f in dist.files or [] if LICENSE_NAME.match(f.name)
+             and not f.name.endswith((".py", ".pyc"))]
+    own = [f for f in files if any(p.endswith(".dist-info") for p in f.parts)]
+    texts = []
+    for f in sorted(own or files, key=str):
+        path = Path(dist.locate_file(f))
+        if path.is_file():
+            texts.append((str(f).replace("\\", "/"), path.read_text("utf-8", errors="replace")))
+    return texts
+
+
+def home_page(dist: md.Distribution) -> str:
+    meta = dist.metadata
+    if meta.get("Home-page"):
+        return meta["Home-page"]
+    for url in meta.get_all("Project-URL") or []:
+        label, _, link = url.partition(",")
+        if label.strip().lower() in ("homepage", "home", "source", "repository"):
+            return link.strip()
+    return "not given"
+
+
+def clean(text: str) -> str:
+    return "\n".join(line.rstrip() for line in text.strip().splitlines())
+
+
+def section(title: str, lines: list[str], texts: list[tuple[str, str]]) -> list[str]:
+    out = [RULE, title, RULE, *lines, ""]
+    for name, text in texts:
+        out += [f"--- {name} ---", "", clean(text), ""]
+    return out
+
+
+def main() -> int:
+    pinned = pins()
+    dists = bundled()
+    out = [
+        "Third-party software in Phone Print helper (PhonePrintHelper)",
+        "",
+        "Phone Print itself is licensed under the MIT License (see LICENSE) and",
+        "NOTICE.md. The program also contains the software listed below, each",
+        "under its own license, reproduced here.",
+        "",
+        "Phone Print is not affiliated with or endorsed by Bambu Lab. Bambu Lab,",
+        "Bambu Studio and Bambu Handy are trademarks of their owners.",
+        "",
+        "Generated by packaging/gen_notices.py. Do not edit by hand.",
+        "",
+    ]
+    problems = []
+    for key in sorted(dists):
+        dist = dists[key]
+        name, version = dist.metadata["Name"], dist.version
+        if key not in pinned:
+            problems.append(f"{name} is bundled but not in requirements-build.txt")
+        elif pinned[key] != version:
+            problems.append(f"{name} {version} is installed, requirements-build.txt "
+                            f"pins {pinned[key]}")
+        texts = license_files(dist)
+        lines = [f"Version: {version}", f"License: {license_name(dist)}"]
+        if key in IN_EXE:
+            lines.append(IN_EXE[key])
+        if not texts:
+            lines.append(f"The package has no license file. Home page: {home_page(dist)}")
+        out += section(name, lines, texts)
+
+    base = Path(sys.base_prefix)
+    out += section("Python", [f"Version: {platform.python_version()}",
+                              "License: PSF License Agreement (Python-2.0), with the notices "
+                              "for the libraries in the Windows build of Python"],
+                   [("LICENSE.txt", (base / "LICENSE.txt").read_text("utf-8", errors="replace"))])
+
+    import tkinter
+    tcl = [(f"{lib}/license.terms", p.read_text("utf-8", errors="replace"))
+           for lib in ("tcl8.6", "tk8.6")
+           if (p := base / "tcl" / lib / "license.terms").is_file()]
+    note = ([] if any(n.startswith("tcl8.6") for n, _ in tcl)
+            else ["Python's Windows build has no copy of Tcl's license.terms; Tcl uses the "
+                  "same license as Tk, below."])
+    out += section("Tcl/Tk", [f"Version: Tcl {tkinter.TclVersion}, Tk {tkinter.TkVersion}",
+                              "License: Tcl/Tk License (BSD-style)", *note], tcl)
+
+    out += section("Microsoft Visual C++ Runtime", [
+        "The program includes Microsoft Visual C++ runtime DLLs (such as",
+        "vcruntime140.dll) that come with Python. Microsoft allows them to be",
+        "redistributed with programs; see the conditions in Python's LICENSE.txt",
+        "above (\"Additional Conditions for this Windows binary build\").",
+    ], [])
+
+    if problems:
+        for problem in problems:
+            print(problem, file=sys.stderr)
+        return 1
+    OUT.write_text("\n".join(out).rstrip() + "\n", encoding="utf-8", newline="\n")
+    print(f"Wrote {OUT} ({len(dists)} packages, Python, Tcl/Tk, VC++ runtime)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

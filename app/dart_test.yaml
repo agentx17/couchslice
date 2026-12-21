@@ -1,0 +1,6 @@
+tags:
+  # The front page pictures (test/screenshots). They write files into
+  # docs/images, so a normal run skips them. To make them again:
+  #   flutter test --tags screenshots --run-skipped
+  screenshots:
+    skip: "Makes the docs/images pictures: flutter test --tags screenshots --run-skipped"

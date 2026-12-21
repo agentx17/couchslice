@@ -1,0 +1,13 @@
+backup-bambu-2.7.1/
+.venv/
+config.toml
+data/
+__pycache__/
+*.egg-info/
+tools/*
+!tools/env.ps1
+!tools/gen_catalog.py
+!tools/build_release.ps1
+!tools/build_ios.sh
+dist/
+build/

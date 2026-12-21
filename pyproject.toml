@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "phone-print"
+version = "0.1.0"
+description = "PC service that slices 3D models with Bambu Studio"
+license = {text = "MIT"}
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "python-multipart",
+    "pywinauto",
+    "pillow",
+    "numpy",
+    "trimesh",
+    "segno",
+    "cryptography",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "httpx"]
+build = ["pyinstaller"]
+
+[tool.setuptools]
+packages = ["phone_print"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = '--strict-markers -m "not studio"'
+markers = ["studio: drives the real Bambu Studio window (run with -m studio)"]
