@@ -153,6 +153,12 @@ More in [Warnings and blocked settings](docs/using.md#warnings-and-blocked-setti
 How the helper works, its API, building the installer and apps, and running
 the tests: [docs/developers.md](docs/developers.md).
 
+## Support the project
+
+CouchSlice is free, with no ads and no tracking. If it saves you trips to the
+PC, you can buy the maker a roll of filament on
+[Ko-fi](https://ko-fi.com/couchslice). Thank you!
+
 ## License
 
 MIT — see [LICENSE](LICENSE). Bambu Studio and the excerpts of its source used
